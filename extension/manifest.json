@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "AutoClicker",
+  "version": "0.1.0",
+  "minimum_chrome_version": "116",
+  "description": "Play an alarm and switch to iClicker when a live poll question opens.",
+  "permissions": ["storage", "offscreen"],
+  "action": {
+    "default_title": "AutoClicker",
+    "default_popup": "popup/popup.html"
+  },
+  "background": {
+    "service_worker": "background/service-worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://student.iclicker.com/*"],
+      "js": ["content/poll-detector.js", "content/content.js"]
+    }
+  ]
+}
