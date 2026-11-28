@@ -13,6 +13,7 @@ A Chrome extension that helps students notice new live iClicker poll questions b
 ## UI
 
 - Minimal extension popup with the title **AutoClicker** and an on/off toggle underneath.
+- When enabled in the source configuration, a collapsed **Diagnostics** section shows connection and screen status, the last detection and alert outcomes, and independent sound and tab-switch tests.
 - Future branding: crosshair icon. Not required for MVP.
 
 ### Colour Scheme

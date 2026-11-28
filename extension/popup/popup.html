@@ -6,7 +6,9 @@
   <meta name="description" content="Turn AutoClicker poll alerts on or off.">
   <title>AutoClicker</title>
   <link rel="stylesheet" href="popup.css">
+  <script src="../diagnostics-config.js" defer></script>
   <script src="popup.js" defer></script>
+  <script src="diagnostics.js" defer></script>
 </head>
 <body>
   <main>
@@ -16,6 +18,33 @@
       <input id="enabled" type="checkbox" role="switch" disabled>
     </label>
     <p id="error" role="status" hidden></p>
+    <details id="diagnostics" hidden>
+      <summary>Diagnostics</summary>
+      <div class="diagnostic-content">
+        <div id="connection-status" role="status">
+          <strong id="connection">Checking iClicker…</strong>
+          <p id="screen"></p>
+        </div>
+        <div class="diagnostic-actions">
+          <button type="button" id="refresh-status">Refresh status</button>
+          <button type="button" id="test-sound">Test sound</button>
+          <button type="button" id="test-switch">Test switch to iClicker</button>
+          <button type="button" id="copy-diagnostics">Copy diagnostics</button>
+        </div>
+        <p id="diagnostic-feedback" role="status" hidden></p>
+        <textarea id="diagnostic-report" aria-label="Diagnostic report" rows="6" readonly hidden></textarea>
+        <dl class="diagnostic-log">
+          <dt>Last detection</dt>
+          <dd id="last-detection">None this session.</dd>
+          <dt>Last automatic alert</dt>
+          <dd id="last-alert">None this session.</dd>
+          <dt>Sound test</dt>
+          <dd id="last-sound-test">None this session.</dd>
+          <dt>Tab switch test</dt>
+          <dd id="last-switch-test">None this session.</dd>
+        </dl>
+      </div>
+    </details>
   </main>
 </body>
 </html>

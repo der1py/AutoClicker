@@ -1,0 +1,1 @@
+const DIAGNOSTICS_ENABLED = true;

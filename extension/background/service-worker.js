@@ -1,3 +1,5 @@
+importScripts('../diagnostics-config.js');
+
 const audioPath = 'offscreen/offscreen.html';
 const studentOrigin = 'https://student.iclicker.com';
 const historyLimit = 256;
@@ -34,33 +36,43 @@ async function isMonitoring(token) {
 
 async function playAlarm(token) {
   await ensureAudioDocument();
-  if (await isMonitoring(token)) {
-    const response = await chrome.runtime.sendMessage({ target: 'audio', type: 'play', token });
-    if (!response?.ok) {
-      throw new Error(response?.error ?? 'The audio document did not confirm playback.');
-    }
+  if (token && !await isMonitoring(token)) {
+    return 'Cancelled because alerts were turned off.';
   }
+  const response = await chrome.runtime.sendMessage({ target: 'audio', type: 'play', token });
+  if (!response?.ok) {
+    throw new Error(response?.error ?? 'The audio document did not confirm playback.');
+  }
+  return 'Playback started.';
 }
 
 async function focusStudentTab(tabId, token) {
-  if (!await isMonitoring(token)) {
-    return;
+  if (token && !await isMonitoring(token)) {
+    return 'Cancelled because alerts were turned off.';
   }
 
   const tab = await chrome.tabs.update(tabId, { active: true });
-  if (!tab || !await isMonitoring(token)) {
-    return;
+  if (!tab?.active) {
+    throw new Error('Chrome did not confirm the tab was selected.');
   }
 
-  const window = await chrome.windows.get(tab.windowId);
-  if (!await isMonitoring(token)) {
-    return;
-  }
-  if (window.state === 'minimized') {
-    await chrome.windows.update(tab.windowId, { state: 'normal' });
-  }
-  if (await isMonitoring(token)) {
-    await chrome.windows.update(tab.windowId, { focused: true });
+  try {
+    const window = await chrome.windows.get(tab.windowId);
+    if (token && !await isMonitoring(token)) {
+      return 'Tab selected. Window focus cancelled because alerts were turned off.';
+    }
+    if (window.state === 'minimized') {
+      await chrome.windows.update(tab.windowId, { state: 'normal' });
+    }
+    if (token && !await isMonitoring(token)) {
+      return 'Tab selected. Window focus cancelled because alerts were turned off.';
+    }
+
+    const focused = await chrome.windows.update(tab.windowId, { focused: true });
+    return focused?.focused ? 'Tab selected and Chrome window focused.'
+      : 'Tab selected. Chrome did not confirm window focus.';
+  } catch (error) {
+    return `Tab selected. Window focus failed. ${error.message}`;
   }
 }
 
@@ -68,44 +80,131 @@ async function claimQuestion(questionId, token) {
   const { monitoringToken, alertedQuestions = [] } = await chrome.storage.local.get([
     'monitoringToken', 'alertedQuestions'
   ]);
-  if (monitoringToken !== token || alertedQuestions.includes(questionId)) {
-    return false;
+  if (monitoringToken !== token) {
+    return 'Skipped because alerts were turned off.';
+  }
+  if (alertedQuestions.includes(questionId)) {
+    return 'Skipped because this question already triggered an alert.';
   }
 
   await chrome.storage.local.set({
     alertedQuestions: [...alertedQuestions.slice(1 - historyLimit), questionId]
   });
-  return true;
+  return null;
 }
 
-async function alertForQuestion(tabId, questionId, token) {
-  const claim = claimQueue.then(() => claimQuestion(questionId, token));
+async function recordDiagnostic(record) {
+  if (!DIAGNOSTICS_ENABLED) {
+    return;
+  }
+  try {
+    await chrome.storage.session.set(record);
+  } catch (error) {
+    console.warn('AutoClicker could not save diagnostics.', error);
+  }
+}
+
+async function describeAction(action) {
+  try {
+    return await action();
+  } catch (error) {
+    console.warn('AutoClicker alert action failed.', error);
+    return `Failed. ${error.message ?? error}`;
+  }
+}
+
+async function alertForQuestion(tabId, { questionId, questionNumber, token }) {
+  const time = Date.now();
+  const claim = claimQueue.then(async () => {
+    let skipped;
+    try {
+      skipped = await claimQuestion(questionId, token);
+    } catch (error) {
+      await recordDiagnostic({ lastDetection: {
+        time, questionNumber, outcome: 'Failed to check or save alert history.'
+      } });
+      throw error;
+    }
+    await recordDiagnostic({ lastDetection: {
+      time, questionNumber, outcome: skipped ?? 'Started alert.'
+    } });
+    return skipped;
+  });
   // Serialize the history write so two tabs cannot claim the same question.
   claimQueue = claim.catch(() => {});
-  if (!await claim) {
+  if (await claim) {
     return;
   }
 
-  const results = await Promise.allSettled([
-    playAlarm(token),
-    focusStudentTab(tabId, token)
+  const [sound, tabSwitch] = await Promise.all([
+    describeAction(() => playAlarm(token)),
+    describeAction(() => focusStudentTab(tabId, token))
   ]);
-  for (const result of results) {
-    if (result.status === 'rejected') {
-      console.warn('AutoClicker alert action failed.', result.reason);
+  await recordDiagnostic({ lastAlert: { time, questionNumber, sound, tabSwitch } });
+}
+
+async function findStudentTab() {
+  const tabs = (await chrome.tabs.query({ url: `${studentOrigin}/*` }))
+    .filter(tab => tab.url?.startsWith(`${studentOrigin}/`));
+  if (!tabs.length) {
+    return {};
+  }
+
+  tabs.sort((a, b) => Number(b.active) - Number(a.active) ||
+    (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
+  let connected;
+  for (const tab of tabs) {
+    if (tab.discarded || tab.frozen) {
+      continue;
+    }
+    try {
+      const status = await chrome.tabs.sendMessage(tab.id, { type: 'describe-student-screen' }, { frameId: 0 });
+      if (status?.screen) {
+        connected ??= { tab, status };
+        if (status.screen !== 'Unrecognized screen' && status.screen !== 'Course overview') {
+          return { tab, status };
+        }
+      }
+    } catch {
+      // A tab may need reloading after the extension has been installed or updated.
     }
   }
+  return connected ?? { tab: tabs[0] };
+}
+
+async function diagnose(type) {
+  if (type === 'test-sound') {
+    const outcome = await describeAction(() => playAlarm());
+    await recordDiagnostic({ lastSoundTest: { time: Date.now(), outcome } });
+    return { outcome };
+  }
+
+  const { tab, status } = await findStudentTab();
+  if (type === 'test-switch') {
+    const outcome = tab ? await describeAction(() => focusStudentTab(tab.id)) : 'No iClicker Student tab found.';
+    await recordDiagnostic({ lastSwitchTest: { time: Date.now(), outcome } });
+    return { outcome };
+  }
+  return { tabFound: Boolean(tab), status };
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (message?.type !== 'poll-opened' || sender.frameId !== 0 || sender.origin !== studentOrigin ||
-      !Number.isInteger(sender.tab?.id) || typeof message.token !== 'string' ||
-      typeof message.questionId !== 'string' || !/^[a-f0-9]{64}$/.test(message.questionId)) {
+  let task;
+  if (DIAGNOSTICS_ENABLED && sender.id === chrome.runtime.id &&
+      (!sender.tab || sender.url === chrome.runtime.getURL('popup/popup.html')) &&
+      ['diagnostics-status', 'test-sound', 'test-switch'].includes(message?.type)) {
+    task = diagnose(message.type);
+  } else if (message?.type === 'poll-opened' && sender.frameId === 0 && sender.origin === studentOrigin &&
+      Number.isInteger(sender.tab?.id) && typeof message.token === 'string' &&
+      typeof message.questionId === 'string' && /^[a-f0-9]{64}$/.test(message.questionId) &&
+      typeof message.questionNumber === 'string' && /^\d{1,10}$/.test(message.questionNumber)) {
+    task = alertForQuestion(sender.tab.id, message);
+  } else {
     return;
   }
 
-  alertForQuestion(sender.tab.id, message.questionId, message.token).then(
-    () => respond({ ok: true }),
+  task.then(
+    (result) => respond(result ?? { ok: true }),
     (error) => respond({ error: String(error) })
   );
   return true;

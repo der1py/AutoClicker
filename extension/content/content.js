@@ -5,19 +5,23 @@
   const observer = new MutationObserver(checkForQuestion);
 
   async function checkForQuestion() {
-    const question = readOpenPoll(document);
-    if (question === lastQuestion || !monitoringToken) {
+    if (!monitoringToken) {
       return;
     }
 
-    lastQuestion = question;
+    const question = readOpenPoll(document);
+    if (question?.key === lastQuestion) {
+      return;
+    }
+
+    lastQuestion = question?.key;
     if (!question) {
       return;
     }
 
     const token = monitoringToken;
     try {
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(question));
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(question.key));
       if (token !== monitoringToken) {
         return;
       }
@@ -25,16 +29,26 @@
       const questionId = Array.from(new Uint8Array(digest), (byte) =>
         byte.toString(16).padStart(2, '0')
       ).join('');
-      const response = await chrome.runtime.sendMessage({ type: 'poll-opened', token, questionId });
+      const response = await chrome.runtime.sendMessage({
+        type: 'poll-opened', token, questionId, questionNumber: question.number
+      });
       if (response?.error) {
         throw new Error(response.error);
       }
     } catch (error) {
-      if (lastQuestion === question && monitoringToken === token) {
+      if (lastQuestion === question.key && monitoringToken === token) {
         lastQuestion = undefined;
       }
       console.warn('AutoClicker could not report the open poll.', error);
     }
+  }
+
+  if (DIAGNOSTICS_ENABLED) {
+    chrome.runtime.onMessage.addListener((message, sender, respond) => {
+      if (message?.type === 'describe-student-screen' && sender.id === chrome.runtime.id && !sender.tab) {
+        respond({ screen: describeStudentScreen(document), monitoring: Boolean(monitoringToken) });
+      }
+    });
   }
 
   function setMonitoring(token) {
