@@ -4,9 +4,9 @@ AutoClicker switches to the iClicker Student tab and plays an alarm when a Multi
 
 ## Load in Chrome
 
-1. Open `chrome://extensions` and turn on **Developer mode**.
+1. Open `chrome://extensions` and enable **Developer mode**.
 2. Click **Load unpacked** and select this project's `extension/` folder.
-3. Reload any open iClicker Student tab, join your class, and turn on **Poll and quiz alerts** in the AutoClicker popup.
+3. Open or refresh iClicker Student, join your class, and turn on **Poll and quiz alerts** in the AutoClicker popup. Keep the iClicker tab open during class.
 
 If you previously loaded the project root, disable that copy and load `extension/` as a new unpacked extension. Turn on **Poll and quiz alerts** in the new copy.
 

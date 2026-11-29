@@ -41,7 +41,7 @@ body {
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .alert-switch {
@@ -114,17 +114,10 @@ body {
 }
 
 .alert-feedback {
-  position: relative;
   min-height: 1.5em;
   margin-top: var(--space-1);
   color: var(--color-muted);
   font: var(--font-support);
-}
-
-#poll-status:not([hidden]) + #error {
-  position: absolute;
-  inset-block-start: 100%;
-  inset-inline: 0;
 }
 
 :where(.alert-switch, summary, .diagnostic-content, button, #diagnostic-report):focus-visible {
