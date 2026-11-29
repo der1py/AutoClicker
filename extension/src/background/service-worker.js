@@ -1,6 +1,6 @@
 importScripts('../diagnostics-config.js');
 
-const audioPath = 'offscreen/offscreen.html';
+const audioPath = 'src/offscreen/offscreen.html';
 const studentOrigin = 'https://student.iclicker.com';
 const historyLimit = 256;
 let claimQueue = Promise.resolve();
@@ -153,6 +153,7 @@ async function findStudentTab(includeScreen = false) {
   tabs.sort((a, b) => Number(b.active) - Number(a.active) ||
     (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
   let connected;
+  let activeMonitor;
   for (const tab of tabs) {
     if (tab.discarded || tab.frozen) {
       continue;
@@ -160,22 +161,31 @@ async function findStudentTab(includeScreen = false) {
     try {
       const status = await chrome.tabs.sendMessage(tab.id, { type: 'monitor-status', includeScreen }, { frameId: 0 });
       if (typeof status?.monitoring === 'boolean') {
-        connected ??= { tab, status };
+        const candidate = { tab, status };
+        connected ??= candidate;
         const recognized = status.screen && !['Unrecognized screen', 'Course overview'].includes(status.screen);
-        if (includeScreen ? recognized : status.monitoring) {
-          return { tab, status };
+        if (includeScreen ? recognized : status.monitoring && status.classJoined === true) {
+          return candidate;
+        }
+        if (!includeScreen && status.monitoring &&
+            (!activeMonitor || (activeMonitor.status.classJoined == null && status.classJoined === false))) {
+          activeMonitor = candidate;
         }
       }
     } catch {
       // A tab may need reloading after the extension has been installed or updated.
     }
   }
-  return connected ?? { tab: tabs[0] };
+  return activeMonitor ?? connected ?? { tab: tabs[0] };
 }
 
 async function connectionStatus() {
   const { tab, status } = await findStudentTab();
-  return { tabFound: Boolean(tab), monitoring: status?.monitoring === true };
+  return {
+    tabFound: Boolean(tab),
+    monitoring: status?.monitoring === true,
+    classJoined: status?.classJoined ?? null
+  };
 }
 
 async function diagnose(type) {
@@ -197,7 +207,7 @@ async function diagnose(type) {
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   let task;
   const fromPopup = sender.id === chrome.runtime.id &&
-    (!sender.tab || sender.url === chrome.runtime.getURL('popup/popup.html'));
+    (!sender.tab || sender.url === chrome.runtime.getURL('src/popup/popup.html'));
   if (fromPopup && message?.type === 'connection-status') {
     task = connectionStatus();
   } else if (DIAGNOSTICS_ENABLED && fromPopup &&

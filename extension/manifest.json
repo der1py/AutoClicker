@@ -6,17 +6,27 @@
   "description": "Play an alarm and switch to iClicker when a live poll question or quiz opens.",
   "permissions": ["storage", "offscreen"],
   "host_permissions": ["https://student.iclicker.com/*"],
+  "icons": {
+    "16": "assets/icons/blue-16.png",
+    "32": "assets/icons/blue-32.png",
+    "48": "assets/icons/blue-48.png",
+    "128": "assets/icons/blue-128.png"
+  },
   "action": {
     "default_title": "AutoClicker",
-    "default_popup": "popup/popup.html"
+    "default_icon": {
+      "16": "assets/icons/blue-16.png",
+      "32": "assets/icons/blue-32.png"
+    },
+    "default_popup": "src/popup/popup.html"
   },
   "background": {
-    "service_worker": "background/service-worker.js"
+    "service_worker": "src/background/service-worker.js"
   },
   "content_scripts": [
     {
       "matches": ["https://student.iclicker.com/*"],
-      "js": ["diagnostics-config.js", "content/poll-detector.js", "content/content.js"]
+      "js": ["src/diagnostics-config.js", "src/content/poll-detector.js", "src/content/content.js"]
     }
   ]
 }

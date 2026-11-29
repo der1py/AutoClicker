@@ -1,0 +1,21 @@
+:root {
+  --color-primary: #1565C0;
+  --color-primary-dark: #064D9E;
+  --color-surface: #FFFFFF;
+  --color-text: #000000;
+  --color-neutral: #9E9E9E;
+  --color-muted: color-mix(in srgb, var(--color-text) 65%, var(--color-surface));
+  --font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-wordmark: 700 18px/1.3 var(--font-family);
+  --font-body: 400 14px/1.5 var(--font-family);
+  --font-support: 400 12px/1.5 var(--font-family);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-control: 8px;
+  --transition-fast: 120ms ease;
+}

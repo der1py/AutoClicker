@@ -7,7 +7,10 @@ const pollRules = [
 const hiddenScreen = '[hidden], [aria-hidden="true"]';
 const pollResults = 'app-question-result, app-multiple-choice-question-result';
 const waitingScreen = '.unified-home-container';
+const joinedActivityList = 'app-home > main > .unified-home-activity-container';
 const quizEndedScreen = '.quiz-end-container';
+const quizScreen = 'app-quiz, app-quiz-status';
+const courseOverview = 'app-course, .course-join-container #btnJoin';
 
 function findVisible(root, selector, excluded = hiddenScreen) {
   return Array.from(root.querySelectorAll(selector)).find(element => !element.closest(excluded));
@@ -64,6 +67,15 @@ function readOpenQuiz(root) {
   return number ? { number } : null;
 }
 
+function readClassJoined(root) {
+  if (findVisible(root, `${waitingScreen}, ${joinedActivityList}, app-poll main, ${pollResults}, ${quizScreen}, ${quizEndedScreen}`) ||
+      readOpenQuiz(root)) {
+    return true;
+  }
+  // iClicker can hide or disable its Join button until the instructor starts class.
+  return root.querySelector(courseOverview) ? false : null;
+}
+
 function describeStudentScreen(root) {
   const openPoll = readOpenPoll(root);
   if (openPoll) {
@@ -79,13 +91,16 @@ function describeStudentScreen(root) {
   if (findVisible(root, quizEndedScreen)) {
     return 'Quiz ended';
   }
-  if (findVisible(root, 'app-quiz, app-quiz-status')) {
+  if (findVisible(root, quizScreen)) {
     return 'Quiz';
   }
   if (findVisible(root, waitingScreen)) {
     return 'Waiting for an activity';
   }
-  if (root.querySelector('app-course')) {
+  if (findVisible(root, joinedActivityList)) {
+    return 'Activity list';
+  }
+  if (root.querySelector(courseOverview)) {
     return 'Course overview';
   }
   if (root.querySelector('app-poll')) {

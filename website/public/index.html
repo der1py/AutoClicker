@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="AutoClicker switches to your iClicker tab and plays an alert when a new question appears.">
+    <title>AutoClicker</title>
+    <link rel="icon" href="assets/autoclicker.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="assets/design-tokens.css">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="shell">
+      <header class="site-header">
+        <a class="brand" href="./">
+          <img src="assets/autoclicker.svg" alt="" width="32" height="32">
+          <span>AutoClicker</span>
+        </a>
+        <span class="version">Beta v{{version}}</span>
+      </header>
+
+      <main>
+        <section class="hero" aria-labelledby="headline">
+          <h1 id="headline">Never miss an iClicker again.</h1>
+          <p class="hero-description">Automatically switch to your iClicker tab and receive an audio alert when a new question appears.</p>
+          <a class="download" href="autoclicker-beta.zip" download>Download beta</a>
+          <p class="download-note">Free · Google Chrome</p>
+        </section>
+
+        <section class="installation" aria-labelledby="install-title">
+          <h2 id="install-title">Install in Chrome</h2>
+          <div class="install-details">
+            <ol>
+              <li>Download and extract the ZIP.</li>
+              <li>Enter <code>chrome://extensions</code> in Chrome’s address bar.</li>
+              <li>Enable <strong>Developer mode</strong>.</li>
+              <li>Click <strong>Load unpacked</strong> and select the extracted <code>extension</code> folder.</li>
+            </ol>
+            <p>Refresh any open iClicker tab, then turn on <strong>Poll and quiz alerts</strong> in the AutoClicker popup.</p>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <a href="https://github.com/der1py/AutoClicker/issues">Report a bug</a>
+        <a href="privacy.html">Privacy policy</a>
+      </footer>
+    </div>
+  </body>
+</html>

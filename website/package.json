@@ -1,0 +1,11 @@
+{
+  "name": "autoclicker-website",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "npm run build && node dev.mjs"
+  },
+  "devDependencies": {
+    "fflate": "0.8.3"
+  }
+}

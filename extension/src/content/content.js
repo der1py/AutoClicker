@@ -123,7 +123,7 @@
       return;
     }
     syncMonitoring().then(() => {
-      const status = { monitoring: Boolean(monitoringToken) };
+      const status = { monitoring: Boolean(monitoringToken), classJoined: readClassJoined(document) };
       if (DIAGNOSTICS_ENABLED && message.includeScreen) {
         status.screen = describeStudentScreen(document);
       }

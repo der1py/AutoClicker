@@ -1,0 +1,30 @@
+<app-home>
+  <main>
+    <app-connection-status></app-connection-status>
+    <div class="unified-home-activity-container">
+      <div>
+        <div class="activity-list-item">
+          <img class="activity-icon" alt="">
+          <span></span>
+        </div>
+      </div>
+      <div>
+        <app-question-card>
+          <div class="question-card-container active-class">
+            <div class="question-title-container">
+              <div class="question-title">
+                <h2 class="question-title-text"></h2>
+                <div class="bookmark-container">
+                  <app-book-mark><button class="flag-button"></button></app-book-mark>
+                </div>
+              </div>
+            </div>
+            <button class="question-image-button">
+              <div class="image-container"><app-text-recognition></app-text-recognition></div>
+            </button>
+          </div>
+        </app-question-card>
+      </div>
+    </div>
+  </main>
+</app-home>

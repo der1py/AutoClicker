@@ -5,23 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Turn AutoClicker poll and quiz alerts on or off.">
   <title>AutoClicker</title>
+  <link rel="stylesheet" href="../../assets/design-tokens.css">
   <link rel="stylesheet" href="popup.css">
   <script src="../diagnostics-config.js" defer></script>
   <script src="popup.js" defer></script>
   <script src="diagnostics.js" defer></script>
 </head>
 <body>
-  <main>
-    <h1>AutoClicker</h1>
-    <label>
-      <span>Poll and quiz alerts</span>
-      <input id="enabled" type="checkbox" role="switch" disabled>
-    </label>
-    <p id="poll-status" role="status" hidden></p>
-    <p id="error" role="status" hidden></p>
+  <main class="popup">
+    <h1 class="wordmark">
+      <img src="../../assets/icons/blue-32.svg" width="32" height="32" alt="">
+      <span>AutoClicker</span>
+    </h1>
+    <div class="alert-control">
+      <input class="alert-switch" id="enabled" type="checkbox" role="switch" aria-label="Poll and quiz alerts" disabled>
+      <div class="alert-status" role="status">
+        <p id="alert-state">Loading…</p>
+        <div class="alert-feedback">
+          <p id="poll-status" hidden></p>
+          <p id="error" hidden></p>
+        </div>
+      </div>
+    </div>
     <details id="diagnostics" hidden>
       <summary>Diagnostics</summary>
-      <div class="diagnostic-content">
+      <div class="diagnostic-content" role="region" aria-label="Diagnostics details" tabindex="0">
         <div id="connection-status" role="status">
           <strong id="connection">Checking iClicker…</strong>
           <p id="screen"></p>

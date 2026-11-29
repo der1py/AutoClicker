@@ -12,7 +12,7 @@ A Chrome extension that helps students notice new live iClicker poll questions a
 
 ## UI
 
-- The extension popup shows **AutoClicker** and a **Poll and quiz alerts** toggle. When alerts are on, a single status line shows **Listening for questions** after the monitor confirms it is active, or a **Disconnected** message with a recovery action.
+- The extension popup shows **AutoClicker** and a **Poll and quiz alerts** toggle. When alerts are on and the monitor is connected, the status line shows **Listening for activities** when it recognizes an in-class screen and **iClicker detected — join your class** otherwise. If the monitor cannot connect, the popup shows **Disconnected** with a recovery action.
 - Development builds can enable diagnostics from the source configuration.
 - Future branding: crosshair icon. Not required for MVP.
 

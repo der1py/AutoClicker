@@ -14,7 +14,7 @@ For local changes, click **Reload** on the AutoClicker card at `chrome://extensi
 
 ## Development diagnostics
 
-Diagnostics are disabled by default. To use them during development, set `DIAGNOSTICS_ENABLED` to `true` in [`extension/diagnostics-config.js`](extension/diagnostics-config.js), reload the extension, and refresh the iClicker tab. Set it back to `false` for release.
+Diagnostics are disabled by default. To use them during development, set `DIAGNOSTICS_ENABLED` to `true` in [`extension/src/diagnostics-config.js`](extension/src/diagnostics-config.js), reload the extension, and refresh the iClicker tab. Set it back to `false` for release.
 
 Expand **Diagnostics** in the popup to check the iClicker connection and current screen, see the last detection and alert, or test sound and tab switching independently. The tests also work with alerts off. Results are kept for the current browser session.
 
@@ -22,7 +22,7 @@ Use **Copy diagnostics** to share a JSON report after a failed check or test. Th
 
 ## Project layout
 
-- [`extension/`](extension/manifest.json) contains the Chrome extension manifest, service worker, content scripts, popup, offscreen audio player, and MP3.
+- [`extension/`](extension/manifest.json) is the loadable Chrome extension. It contains `manifest.json`, the extension source in [`src/`](extension/src), and the icons, design tokens, and alarm sound in [`assets/`](extension/assets).
 - [`docs/`](docs/PRD.md) contains the MVP requirements.
 - [`fixtures/iclicker/`](fixtures/iclicker/README.md) contains sanitized captures from the real iClicker student page and capture instructions.
 - [`tools/`](tools/capture-iclicker.js) contains the DevTools recorder.

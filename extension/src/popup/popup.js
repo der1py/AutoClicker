@@ -1,10 +1,12 @@
 const toggle = document.querySelector('#enabled');
+const alertState = document.querySelector('#alert-state');
 const errorMessage = document.querySelector('#error');
 const pollStatus = document.querySelector('#poll-status');
 let statusRevision = 0;
 
 async function refreshPollStatus() {
   const revision = ++statusRevision;
+  alertState.textContent = toggle.checked ? 'Enabled' : 'Disabled';
   pollStatus.hidden = !toggle.checked;
   if (pollStatus.hidden) {
     return;
@@ -18,14 +20,16 @@ async function refreshPollStatus() {
       throw new Error('Connection status unavailable.');
     }
     if (!status.tabFound) {
-      text = 'Disconnected — Open iClicker tab';
+      text = 'Disconnected. Open iClicker.';
     } else if (!status.monitoring) {
-      text = 'Disconnected — Reload iClicker tab';
+      text = 'Disconnected. Reload iClicker.';
+    } else if (status.classJoined === true) {
+      text = 'Listening for activities';
     } else {
-      text = 'Listening for questions';
+      text = 'iClicker detected — join your class';
     }
   } catch {
-    text = 'Disconnected — Reload AutoClicker';
+    text = 'Disconnected. Reload AutoClicker.';
   }
   if (revision === statusRevision) {
     pollStatus.textContent = text;
@@ -35,6 +39,9 @@ async function refreshPollStatus() {
 toggle.addEventListener('change', async () => {
   const enabled = toggle.checked;
   toggle.disabled = true;
+  alertState.textContent = 'Saving…';
+  ++statusRevision;
+  pollStatus.hidden = true;
   errorMessage.hidden = true;
 
   try {
@@ -54,6 +61,7 @@ chrome.storage.local.get('monitoringToken').then(({ monitoringToken }) => {
   toggle.disabled = false;
   void refreshPollStatus();
 }).catch(() => {
+  alertState.textContent = 'Status unavailable';
   errorMessage.textContent = 'Could not load the alert setting.';
   errorMessage.hidden = false;
 });
