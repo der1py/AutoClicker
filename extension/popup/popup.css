@@ -102,7 +102,8 @@ input:disabled::before {
   background: var(--grey);
 }
 
-#error {
+#error,
+#poll-status {
   margin: .5rem 0 0;
   color: var(--grey);
   font-size: .875rem;

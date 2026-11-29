@@ -10,8 +10,9 @@ if (DIAGNOSTICS_ENABLED) {
   const studentSite = `${studentUrl}*`;
   const messages = {};
   const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
-  const formatEntry = ({ time, questionNumber, outcome }) =>
-    [timeFormat.format(time), questionNumber && `Question ${questionNumber}`, outcome].filter(Boolean).join(' · ');
+  const formatEntry = ({ time, kind, questionNumber, outcome }) =>
+    [timeFormat.format(time), kind === 'quiz' ? 'Quiz' : kind === 'poll' ? 'Poll' : undefined,
+      questionNumber && `Question ${questionNumber}`, outcome].filter(Boolean).join(' · ');
   const logRows = {
     lastDetection: ['#last-detection', formatEntry],
     lastAlert: ['#last-alert', (entry) =>

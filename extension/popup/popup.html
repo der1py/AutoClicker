@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Turn AutoClicker poll alerts on or off.">
+  <meta name="description" content="Turn AutoClicker poll and quiz alerts on or off.">
   <title>AutoClicker</title>
   <link rel="stylesheet" href="popup.css">
   <script src="../diagnostics-config.js" defer></script>
@@ -14,9 +14,10 @@
   <main>
     <h1>AutoClicker</h1>
     <label>
-      <span>Poll alerts</span>
+      <span>Poll and quiz alerts</span>
       <input id="enabled" type="checkbox" role="switch" disabled>
     </label>
+    <p id="poll-status" role="status" hidden></p>
     <p id="error" role="status" hidden></p>
     <details id="diagnostics" hidden>
       <summary>Diagnostics</summary>

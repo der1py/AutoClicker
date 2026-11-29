@@ -22,7 +22,7 @@ async function ensureAudioDocument() {
   creatingAudioDocument ??= chrome.offscreen.createDocument({
     url: audioPath,
     reasons: ['AUDIO_PLAYBACK'],
-    justification: 'Play the bundled alarm when an iClicker poll opens.'
+    justification: 'Play the bundled alarm when an iClicker poll or quiz opens.'
   }).finally(() => {
     creatingAudioDocument = undefined;
   });
@@ -84,7 +84,7 @@ async function claimQuestion(questionId, token) {
     return 'Skipped because alerts were turned off.';
   }
   if (alertedQuestions.includes(questionId)) {
-    return 'Skipped because this question already triggered an alert.';
+    return 'Skipped because this activity already triggered an alert.';
   }
 
   await chrome.storage.local.set({
@@ -113,7 +113,7 @@ async function describeAction(action) {
   }
 }
 
-async function alertForQuestion(tabId, { questionId, questionNumber, token }) {
+async function alertForActivity(tabId, { questionId, questionNumber, kind, token }) {
   const time = Date.now();
   const claim = claimQueue.then(async () => {
     let skipped;
@@ -121,12 +121,12 @@ async function alertForQuestion(tabId, { questionId, questionNumber, token }) {
       skipped = await claimQuestion(questionId, token);
     } catch (error) {
       await recordDiagnostic({ lastDetection: {
-        time, questionNumber, outcome: 'Failed to check or save alert history.'
+        time, kind, questionNumber, outcome: 'Failed to check or save alert history.'
       } });
       throw error;
     }
     await recordDiagnostic({ lastDetection: {
-      time, questionNumber, outcome: skipped ?? 'Started alert.'
+      time, kind, questionNumber, outcome: skipped ?? 'Started alert.'
     } });
     return skipped;
   });
@@ -140,10 +140,10 @@ async function alertForQuestion(tabId, { questionId, questionNumber, token }) {
     describeAction(() => playAlarm(token)),
     describeAction(() => focusStudentTab(tabId, token))
   ]);
-  await recordDiagnostic({ lastAlert: { time, questionNumber, sound, tabSwitch } });
+  await recordDiagnostic({ lastAlert: { time, kind, questionNumber, sound, tabSwitch } });
 }
 
-async function findStudentTab() {
+async function findStudentTab(includeScreen = false) {
   const tabs = (await chrome.tabs.query({ url: `${studentOrigin}/*` }))
     .filter(tab => tab.url?.startsWith(`${studentOrigin}/`));
   if (!tabs.length) {
@@ -158,10 +158,11 @@ async function findStudentTab() {
       continue;
     }
     try {
-      const status = await chrome.tabs.sendMessage(tab.id, { type: 'describe-student-screen' }, { frameId: 0 });
-      if (status?.screen) {
+      const status = await chrome.tabs.sendMessage(tab.id, { type: 'monitor-status', includeScreen }, { frameId: 0 });
+      if (typeof status?.monitoring === 'boolean') {
         connected ??= { tab, status };
-        if (status.screen !== 'Unrecognized screen' && status.screen !== 'Course overview') {
+        const recognized = status.screen && !['Unrecognized screen', 'Course overview'].includes(status.screen);
+        if (includeScreen ? recognized : status.monitoring) {
           return { tab, status };
         }
       }
@@ -172,6 +173,11 @@ async function findStudentTab() {
   return connected ?? { tab: tabs[0] };
 }
 
+async function connectionStatus() {
+  const { tab, status } = await findStudentTab();
+  return { tabFound: Boolean(tab), monitoring: status?.monitoring === true };
+}
+
 async function diagnose(type) {
   if (type === 'test-sound') {
     const outcome = await describeAction(() => playAlarm());
@@ -179,7 +185,7 @@ async function diagnose(type) {
     return { outcome };
   }
 
-  const { tab, status } = await findStudentTab();
+  const { tab, status } = await findStudentTab(true);
   if (type === 'test-switch') {
     const outcome = tab ? await describeAction(() => focusStudentTab(tab.id)) : 'No iClicker Student tab found.';
     await recordDiagnostic({ lastSwitchTest: { time: Date.now(), outcome } });
@@ -190,15 +196,20 @@ async function diagnose(type) {
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   let task;
-  if (DIAGNOSTICS_ENABLED && sender.id === chrome.runtime.id &&
-      (!sender.tab || sender.url === chrome.runtime.getURL('popup/popup.html')) &&
+  const fromPopup = sender.id === chrome.runtime.id &&
+    (!sender.tab || sender.url === chrome.runtime.getURL('popup/popup.html'));
+  if (fromPopup && message?.type === 'connection-status') {
+    task = connectionStatus();
+  } else if (DIAGNOSTICS_ENABLED && fromPopup &&
       ['diagnostics-status', 'test-sound', 'test-switch'].includes(message?.type)) {
     task = diagnose(message.type);
-  } else if (message?.type === 'poll-opened' && sender.frameId === 0 && sender.origin === studentOrigin &&
+  } else if (message?.type === 'activity-opened' && sender.frameId === 0 && sender.origin === studentOrigin &&
       Number.isInteger(sender.tab?.id) && typeof message.token === 'string' &&
+      (message.kind === 'poll' || message.kind === 'quiz') &&
       typeof message.questionId === 'string' && /^[a-f0-9]{64}$/.test(message.questionId) &&
-      typeof message.questionNumber === 'string' && /^\d{1,10}$/.test(message.questionNumber)) {
-    task = alertForQuestion(sender.tab.id, message);
+      (message.questionNumber == null ||
+        (typeof message.questionNumber === 'string' && /^\d{1,10}$/.test(message.questionNumber)))) {
+    task = alertForActivity(sender.tab.id, message);
   } else {
     return;
   }

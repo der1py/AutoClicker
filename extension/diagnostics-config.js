@@ -1,1 +1,1 @@
-const DIAGNOSTICS_ENABLED = true;
+const DIAGNOSTICS_ENABLED = false;

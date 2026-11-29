@@ -1,27 +1,62 @@
 (() => {
   let monitoringToken;
-  let lastQuestion;
+  let lastAlertKey;
+  let currentPoll;
+  let quizKey;
 
-  const observer = new MutationObserver(checkForQuestion);
+  const observer = new MutationObserver(checkForActivity);
 
-  async function checkForQuestion() {
+  function readActivity() {
+    const poll = readOpenPoll(document);
+    if (poll) {
+      quizKey = undefined;
+      // A question image can arrive after the controls. Keep the alert key for that question.
+      const samePoll = currentPoll && (
+        (poll.key && poll.key === currentPoll.key) ||
+        (poll.question === currentPoll.question &&
+          !(poll.number && currentPoll.number && poll.number !== currentPoll.number) &&
+          !(poll.key && currentPoll.key && poll.key !== currentPoll.key))
+      );
+      currentPoll = samePoll ? {
+        question: poll.question,
+        number: poll.number ?? currentPoll.number,
+        key: poll.key ?? currentPoll.key,
+        alertKey: currentPoll.alertKey
+      } : { ...poll, alertKey: poll.key ?? `poll ${crypto.randomUUID()}` };
+      return { kind: 'poll', key: currentPoll.alertKey, number: currentPoll.number };
+    }
+
+    const quiz = readOpenQuiz(document);
+    if (quiz) {
+      currentPoll = undefined;
+      quizKey ??= `quiz ${crypto.randomUUID()}`;
+      return { kind: 'quiz', key: quizKey, number: quiz.number };
+    }
+
+    if (findVisible(document, `${pollResults}, ${waitingScreen}, .course-join-container`)) {
+      currentPoll = undefined;
+    }
+    // The quiz header can disappear during navigation or review.
+    if (findVisible(document, `${quizEndedScreen}, ${waitingScreen}, .course-join-container, app-poll main`)) {
+      quizKey = undefined;
+    }
+    return null;
+  }
+
+  async function checkForActivity() {
     if (!monitoringToken) {
       return;
     }
 
-    const question = readOpenPoll(document);
-    if (question?.key === lastQuestion) {
+    const activity = readActivity();
+    if (!activity || activity.key === lastAlertKey) {
       return;
     }
 
-    lastQuestion = question?.key;
-    if (!question) {
-      return;
-    }
-
+    lastAlertKey = activity.key;
     const token = monitoringToken;
     try {
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(question.key));
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(activity.key));
       if (token !== monitoringToken) {
         return;
       }
@@ -30,25 +65,17 @@
         byte.toString(16).padStart(2, '0')
       ).join('');
       const response = await chrome.runtime.sendMessage({
-        type: 'poll-opened', token, questionId, questionNumber: question.number
+        type: 'activity-opened', token, questionId, kind: activity.kind, questionNumber: activity.number
       });
       if (response?.error) {
         throw new Error(response.error);
       }
     } catch (error) {
-      if (lastQuestion === question.key && monitoringToken === token) {
-        lastQuestion = undefined;
+      if (lastAlertKey === activity.key && monitoringToken === token) {
+        lastAlertKey = undefined;
       }
-      console.warn('AutoClicker could not report the open poll.', error);
+      console.warn('AutoClicker could not report the open activity.', error);
     }
-  }
-
-  if (DIAGNOSTICS_ENABLED) {
-    chrome.runtime.onMessage.addListener((message, sender, respond) => {
-      if (message?.type === 'describe-student-screen' && sender.id === chrome.runtime.id && !sender.tab) {
-        respond({ screen: describeStudentScreen(document), monitoring: Boolean(monitoringToken) });
-      }
-    });
   }
 
   function setMonitoring(token) {
@@ -57,31 +84,53 @@
     }
 
     monitoringToken = token;
-    lastQuestion = undefined;
+    lastAlertKey = undefined;
     observer.disconnect();
 
     if (monitoringToken) {
       observer.observe(document.body, {
         childList: true,
         subtree: true,
+        characterData: true,
         attributes: true,
-        attributeFilter: ['alt', 'src', 'disabled', 'aria-disabled', 'hidden', 'aria-hidden']
+        attributeFilter: [
+          'alt', 'src', 'disabled', 'aria-disabled', 'hidden', 'aria-hidden',
+          'class', 'id', 'readonly', 'role', 'tabindex'
+        ]
       });
-      void checkForQuestion();
+      void checkForActivity();
     }
   }
 
-  let receivedSettingChange = false;
+  let settingRevision = 0;
+  async function syncMonitoring() {
+    const revision = settingRevision;
+    const { monitoringToken: token } = await chrome.storage.local.get('monitoringToken');
+    if (revision === settingRevision) {
+      setMonitoring(token);
+    }
+  }
+
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.monitoringToken) {
-      receivedSettingChange = true;
+      settingRevision += 1;
       setMonitoring(changes.monitoringToken.newValue);
     }
   });
 
-  chrome.storage.local.get('monitoringToken').then(({ monitoringToken: token }) => {
-    if (!receivedSettingChange) {
-      setMonitoring(token);
+  chrome.runtime.onMessage.addListener((message, sender, respond) => {
+    if (message?.type !== 'monitor-status' || sender.id !== chrome.runtime.id || sender.tab) {
+      return;
     }
-  }).catch((error) => console.warn('AutoClicker could not read its setting.', error));
+    syncMonitoring().then(() => {
+      const status = { monitoring: Boolean(monitoringToken) };
+      if (DIAGNOSTICS_ENABLED && message.includeScreen) {
+        status.screen = describeStudentScreen(document);
+      }
+      respond(status);
+    }, () => respond({ monitoring: false }));
+    return true;
+  });
+
+  syncMonitoring().catch((error) => console.warn('AutoClicker could not read its setting.', error));
 })();

@@ -2,18 +2,18 @@
 
 ## Overview
 
-A Chrome extension that helps students notice new live iClicker poll questions by bringing iClicker into focus and playing an audible alert.
+A Chrome extension that helps students notice new live iClicker poll questions and quizzes by bringing iClicker into focus and playing an audible alert.
 
 ## MVP Scope
 
-- Monitor the iClicker Student web app for instructor-led multiple-choice polls with a numbered question image.
-- Detect an open poll using its enabled answer controls. Identify each question by its number and image path, with URL query parameters and fragments discarded.
-- The captured waiting, results, and quiz screens do not trigger alerts.
+- Monitor the iClicker Student web app for Multiple Choice, Multiple Answer, Short Answer, and Target polls, and for the appearance of an in-class quiz.
+- Detect open polls using the response control for each format. Use the question number and HTTPS image path for deduplication when available, discarding URL query parameters and fragments. Otherwise track the open question in the current tab.
+- Identify an active quiz from its question header and track the quiz visit in the current tab. Waiting, results, and ended quiz screens are inactive.
 
 ## UI
 
-- Minimal extension popup with the title **AutoClicker** and an on/off toggle underneath.
-- When enabled in the source configuration, a collapsed **Diagnostics** section shows connection and screen status, the last detection and alert outcomes, and independent sound and tab-switch tests.
+- The extension popup shows **AutoClicker** and a **Poll and quiz alerts** toggle. When alerts are on, a single status line shows **Listening for questions** after the monitor confirms it is active, or a **Disconnected** message with a recovery action.
+- Development builds can enable diagnostics from the source configuration.
 - Future branding: crosshair icon. Not required for MVP.
 
 ### Colour Scheme
@@ -28,15 +28,15 @@ Use only these four colours. Define them as reusable CSS variables rather than h
 ## Core Flow
 
 1. User opens iClicker, joins their class, and enables the extension.
-2. Extension monitors the iClicker tab for new questions.
-3. When a new question is detected:
+2. Extension monitors the iClicker tab for open poll questions and quizzes.
+3. When a new poll question or quiz is detected, the extension takes two actions.
    - Switch to the iClicker tab and bring its Chrome window to the foreground.
    - Play a bundled MP3 alert.
-4. Continue monitoring for the next question.
+4. Continue monitoring for the next poll question or quiz.
 
 ## Requirements
 
-- Trigger only once per question.
+- Trigger once per new poll question and once per quiz visit. Quiz navigation does not trigger additional alerts.
 - Attempt to bring Chrome into focus even when another application is active.
 - Audio must still play if switching tabs or focusing the window fails.
 - Disabling the extension stops all monitoring and alerts.
@@ -51,8 +51,8 @@ Use only these four colours. Define them as reusable CSS variables rather than h
 
 ## Post-MVP
 
+- Add settings as controls are needed.
 - Pause YouTube playback in other Chrome tabs when a new question is detected.
-- Verify detection for other poll types, polls without a question image, and self-paced quizzes before adding support.
 
 ## Technical Stack
 
