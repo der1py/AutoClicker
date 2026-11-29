@@ -4,7 +4,6 @@
 
 :root {
   --page-width: 45rem;
-  --space-16: 64px;
   --color-divider: color-mix(in srgb, var(--color-neutral) 40%, var(--color-surface));
   --font-display: 700 2rem/1.2 var(--font-family);
   --font-page: 700 1.5rem/1.25 var(--font-family);
@@ -53,6 +52,12 @@ a:focus-visible {
   padding-inline: var(--space-6);
 }
 
+.landing {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-block-size: 100svh;
+}
+
 .site-header {
   display: flex;
   flex-wrap: wrap;
@@ -87,7 +92,9 @@ a.brand:is(:hover, :focus-visible) {
 }
 
 .hero {
-  padding-block: var(--space-16);
+  display: grid;
+  justify-items: center;
+  padding-block: var(--space-6);
   text-align: center;
 }
 
@@ -100,12 +107,14 @@ a.brand:is(:hover, :focus-visible) {
 
 .hero-description {
   max-inline-size: 52ch;
-  margin: var(--space-3) auto var(--space-6);
+  margin: var(--space-3) auto var(--space-4);
   text-wrap: pretty;
 }
 
 .download {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-control);
   background: var(--color-primary);
@@ -130,9 +139,8 @@ a.brand:is(:hover, :focus-visible) {
 
 .installation {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: var(--space-4) var(--space-8);
-  padding-block: var(--space-8);
+  gap: var(--space-4);
+  padding-block: var(--space-6);
   border-block-start: 1px solid var(--color-divider);
 }
 
@@ -199,16 +207,8 @@ a.brand:is(:hover, :focus-visible) {
 }
 
 @media (max-width: 36rem) {
-  .hero {
-    padding-block: var(--space-12);
-  }
-
   .hero h1 {
     font: var(--font-page);
-  }
-
-  .installation {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
