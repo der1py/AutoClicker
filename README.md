@@ -12,6 +12,12 @@ If you previously loaded the project root, disable that copy and load `extension
 
 For local changes, click **Reload** on the AutoClicker card at `chrome://extensions`, then refresh any open iClicker Student tabs.
 
+## Run tests
+
+With Node.js 20 or newer, run `npm ci`, `npx playwright-core install chromium`, then `npm test` from the repository root. Set `AUTOCLICKER_TEST_BROWSER_CHANNEL=chrome` to use an existing Google Chrome installation.
+
+The tests replay iClicker captures in headless Chromium and check extension requests with stubbed Chrome APIs. Use the popup diagnostics to check tab focus and audible playback in Chrome.
+
 ## Development diagnostics
 
 Diagnostics are disabled by default. To use them during development, set `DIAGNOSTICS_ENABLED` to `true` in [`extension/src/diagnostics-config.js`](extension/src/diagnostics-config.js), reload the extension, and refresh the iClicker tab. Set it back to `false` for release.

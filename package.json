@@ -1,0 +1,10 @@
+{
+  "name": "autoclicker",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "playwright-core": "1.62.1"
+  }
+}
