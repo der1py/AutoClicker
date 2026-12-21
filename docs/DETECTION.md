@@ -1,6 +1,6 @@
 # iClicker detection
 
-While monitoring is enabled, alert once for each newly answerable live poll question and once per in-class quiz visit. Enabling during an open activity should alert if it has yet to trigger an alert. An alert attempts both alarm playback and tab/window focus, independently. The matrix gives intended outcomes from the [PRD](PRD.md). The rules below describe the current [DOM detector](../extension/src/content/poll-detector.js), [content script](../extension/src/content/content.js), and [alert worker](../extension/src/background/service-worker.js).
+While monitoring is enabled, alert once for each newly answerable live poll question and once per in-class quiz visit. Enabling during an open activity should alert if it has yet to trigger an alert. Each alert attempts the enabled alarm playback and tab/window focus actions independently. Both actions default to enabled. The matrix gives intended outcomes from the [PRD](PRD.md). The rules below describe the current [DOM detector](../extension/src/content/poll-detector.js), [content script](../extension/src/content/content.js), and [alert worker](../extension/src/background/service-worker.js).
 
 ## Response controls and poll identity
 

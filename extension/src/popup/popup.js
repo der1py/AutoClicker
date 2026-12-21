@@ -4,6 +4,15 @@ const errorMessage = document.querySelector('#error');
 const pollStatus = document.querySelector('#poll-status');
 let statusRevision = 0;
 
+document.querySelector('#open-settings').addEventListener('click', async () => {
+  try {
+    await chrome.runtime.openOptionsPage();
+  } catch {
+    errorMessage.textContent = 'Could not open Settings.';
+    errorMessage.hidden = false;
+  }
+});
+
 async function refreshPollStatus() {
   const revision = ++statusRevision;
   alertState.textContent = toggle.checked ? 'Enabled' : 'Disabled';

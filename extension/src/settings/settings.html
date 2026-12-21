@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings · AutoClicker</title>
+  <link rel="icon" href="../../assets/icons/blue-32.svg">
+  <link rel="stylesheet" href="../../assets/design-tokens.css">
+  <link rel="stylesheet" href="../../assets/switch.css">
+  <link rel="stylesheet" href="settings.css">
+  <script src="../alert-settings.js" defer></script>
+  <script src="settings.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="wordmark">
+      <img src="../../assets/icons/blue-32.svg" width="32" height="32" alt="">
+      <span>AutoClicker</span>
+    </div>
+    <nav aria-label="Settings pages">
+      <a href="#general" aria-current="page">General</a>
+    </nav>
+  </aside>
+  <main class="settings-content" id="general">
+    <h1>General</h1>
+    <div class="settings-row">
+      <div>
+        <label for="switch-to-iclicker">Switch to iClicker</label>
+        <p id="switch-description">Bring the iClicker tab to the foreground when a new activity opens.</p>
+      </div>
+      <input class="alert-switch" type="checkbox" role="switch" id="switch-to-iclicker" aria-describedby="switch-description" disabled>
+    </div>
+    <div class="settings-row">
+      <div>
+        <label for="play-sound">Play alarm sound</label>
+        <p id="sound-description">Play an audible alert when a new activity opens.</p>
+      </div>
+      <input class="alert-switch" type="checkbox" role="switch" id="play-sound" aria-describedby="sound-description" disabled>
+    </div>
+    <div class="settings-row volume-row">
+      <div>
+        <label for="alarm-volume">Alarm volume</label>
+        <p id="volume-description">Adjust the volume relative to the original alarm.</p>
+      </div>
+      <div class="volume-control">
+        <input id="alarm-volume" type="range" min="0" max="200" step="10" value="100" aria-describedby="volume-description" disabled>
+        <output id="volume-value" for="alarm-volume">100%</output>
+      </div>
+    </div>
+    <p id="settings-error" role="status" hidden></p>
+  </main>
+</body>
+</html>
