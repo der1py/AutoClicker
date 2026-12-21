@@ -123,7 +123,9 @@ async function loadStudentPage(t, name, { enabled = true, worker } = {}) {
 }
 
 async function assertRequests(student, ...expected) {
-  const requests = await student.requests();
+  const messages = await student.requests();
+  assert.ok(messages.every(request => ['activity-opened', 'monitoring-active'].includes(request.type)));
+  const requests = messages.filter(request => request.type === 'activity-opened');
   assert.deepEqual(
     requests.map(({ kind, questionNumber, token }) => [kind, questionNumber, token]),
     expected.map(([kind, questionNumber, monitoringToken = token]) => [kind, questionNumber, monitoringToken])
@@ -135,21 +137,35 @@ async function assertRequests(student, ...expected) {
   return requests;
 }
 
-function startWorker({ missingTab = false, settings = {} } = {}) {
+function startWorker({ missingTab = false, settings = {}, networkFailure = false } = {}) {
   const storage = { monitoringToken: token, ...settings };
   const activations = [];
   const windowUpdates = [];
   const audioDocuments = [];
   const audioMessages = [];
   const warnings = [];
+  const captures = [];
   let onMessage;
+  let onInstalled;
+  let onStorageChanged;
   const workerPath = resolve(extension, manifest.background.service_worker);
   const context = createContext({
     console: { warn: (message, error) => warnings.push([message, error.message]) },
+    crypto, AbortSignal,
+    fetch: async (url, options) => {
+      const { api_key: _projectToken, ...event } = JSON.parse(options.body);
+      captures.push({ url, ...event });
+      if (networkFailure) {
+        throw new Error('Network unavailable');
+      }
+      return { ok: true };
+    },
     importScripts: path => runInContext(readFileSync(resolve(dirname(workerPath), path), 'utf8'), context),
     chrome: {
       runtime: {
+        id: 'test',
         onMessage: { addListener: listener => { onMessage = listener; } },
+        onInstalled: { addListener: listener => { onInstalled = listener; } },
         getURL: path => `chrome-extension://test/${path}`,
         getContexts: async () => audioDocuments,
         sendMessage: async ({ target, type, token, volume }) => {
@@ -162,7 +178,7 @@ function startWorker({ missingTab = false, settings = {} } = {}) {
           get: async keys => ({ ...(keys && !Array.isArray(keys) && typeof keys === 'object' ? keys : {}), ...storage }),
           set: async values => { Object.assign(storage, values); }
         },
-        onChanged: { addListener() {} }
+        onChanged: { addListener: listener => { onStorageChanged = listener; } }
       },
       offscreen: {
         createDocument: async ({ url }) => { audioDocuments.push(url); }
@@ -188,7 +204,16 @@ function startWorker({ missingTab = false, settings = {} } = {}) {
   runInContext(readFileSync(workerPath, 'utf8'), context, { filename: workerPath });
 
   return {
-    activations, windowUpdates, audioDocuments, audioMessages, warnings,
+    activations, windowUpdates, audioDocuments, audioMessages, warnings, captures,
+    install: () => onInstalled({ reason: 'install' }),
+    popupOpened: () => new Promise(resolve => onMessage({ type: 'popup-opened' }, {
+      id: 'test', url: 'chrome-extension://test/src/popup/popup.html'
+    }, resolve)),
+    setAnalyticsEnabled: value => {
+      const oldValue = storage.analyticsEnabled;
+      storage.analyticsEnabled = value;
+      onStorageChanged({ analyticsEnabled: { oldValue, newValue: value } }, 'local');
+    },
     setMonitoringToken: value => { storage.monitoringToken = value; },
     receive: (message, senderTabId = tabId) => new Promise((resolve, reject) => {
       const sender = { frameId: 0, origin: studentOrigin, tab: { id: senderTabId } };
@@ -199,13 +224,70 @@ function startWorker({ missingTab = false, settings = {} } = {}) {
   };
 }
 
-test('pre-join, waiting, and the activity list send zero requests', async t => {
+test('pre-join, waiting, and the activity list send zero alert requests', async t => {
   const student = await loadStudentPage(t, 'pre-join');
   await assertRequests(student);
   await student.show('waiting');
   await assertRequests(student);
   await student.show('post-join-activity-list');
   await assertRequests(student);
+});
+
+test('joined monitoring reports activity without an open poll, once per day across tabs', async t => {
+  const worker = startWorker();
+  const student = await loadStudentPage(t, 'pre-join', { worker });
+  assert.deepEqual(await student.requests(), []);
+  await student.show('waiting');
+  const requests = await student.requests();
+  assert.deepEqual(requests, [{ type: 'monitoring-active', token }]);
+  await student.show('post-join-activity-list');
+  assert.deepEqual(await student.requests(), requests);
+  const anotherTab = await loadStudentPage(t, 'waiting', { worker });
+  await anotherTab.requests();
+  assert.deepEqual(worker.captures.map(event => event.event), ['installation_registered', 'monitoring_active']);
+  assert.deepEqual(worker.activations, []);
+});
+
+test('installation, popup and deduplicated detection send only the intended events', async t => {
+  const worker = startWorker();
+  await worker.install();
+  await worker.popupOpened();
+  const student = await loadStudentPage(t, 'poll-mc-question-4-open', { worker });
+  await assertRequests(student, ['poll', '4']);
+  await student.reload();
+  await assertRequests(student, ['poll', '4']);
+  assert.deepEqual(worker.captures.map(event => event.event), [
+    'installation_registered', 'popup_opened', 'monitoring_active', 'activity_detected'
+  ]);
+  assert.equal(worker.captures.at(-1).properties.activity_type, 'poll');
+  assert.equal(new Set(worker.captures.map(event => event.distinct_id)).size, 1);
+});
+
+test('opting out and analytics network failures leave alert delivery working', async t => {
+  const optedOut = startWorker({ settings: { analyticsEnabled: false } });
+  await optedOut.install();
+  await optedOut.popupOpened();
+  const inactiveAnalytics = await loadStudentPage(t, 'poll-mc-question-4-open', { worker: optedOut });
+  await assertRequests(inactiveAnalytics, ['poll', '4']);
+  assert.equal(optedOut.captures.length, 0);
+  assert.equal(optedOut.audioMessages.length, 1);
+  assert.equal(optedOut.activations.length, 1);
+  optedOut.setAnalyticsEnabled(true);
+  await optedOut.popupOpened();
+  assert.deepEqual(optedOut.captures.map(event => event.event), ['installation_registered', 'popup_opened']);
+  optedOut.setAnalyticsEnabled(false);
+  await inactiveAnalytics.show('poll-mc-question-5-open');
+  await assertRequests(inactiveAnalytics, ['poll', '4'], ['poll', '5']);
+  assert.equal(optedOut.captures.length, 2);
+  assert.equal(optedOut.audioMessages.length, 2);
+
+  const offline = startWorker({ networkFailure: true });
+  const student = await loadStudentPage(t, 'poll-mc-question-4-open', { worker: offline });
+  await assertRequests(student, ['poll', '4']);
+  assert.equal(offline.audioMessages.length, 1);
+  assert.equal(offline.activations.length, 1);
+  assert.equal(offline.warnings.length, 0);
+  assert.ok(offline.captures.some(event => event.event === 'activity_detected'));
 });
 
 test('Multiple Choice requests one alert per question and none on results', async t => {
@@ -380,7 +462,8 @@ test('general settings open in a tab, persist and preserve the default midpoint 
     };
     window.optionsPageRequests = 0;
     window.chrome.runtime = {
-      openOptionsPage: async () => { window.optionsPageRequests += 1; }
+      openOptionsPage: async () => { window.optionsPageRequests += 1; },
+      sendMessage: async () => ({ ok: true })
     };
   });
   assert.equal(manifest.options_ui.open_in_tab, true);
@@ -405,6 +488,13 @@ test('general settings open in a tab, persist and preserve the default midpoint 
   assert.deepEqual(await settings.evaluate(() => JSON.parse(localStorage.getItem('settings'))), {
     switchToIclicker: false, alarmVolume: 150, playSound: false
   });
+  await settings.getByRole('link', { name: 'Privacy', exact: true }).click();
+  await settings.locator('#analytics-enabled:enabled').waitFor();
+  assert.equal(await settings.locator('#analytics-enabled').isChecked(), true);
+  await settings.locator('#analytics-enabled').uncheck();
+  await settings.reload();
+  await settings.locator('#analytics-enabled:enabled').waitFor();
+  assert.equal(await settings.locator('#analytics-enabled').isChecked(), false);
 });
 
 test('offscreen playback applies the original, lower and amplified alarm gains', async () => {

@@ -20,14 +20,21 @@
 
       <main class="policy">
         <h1>Privacy Policy</h1>
-        <p class="policy-updated">Last updated: <time datetime="2026-11-29">November 29, 2026</time></p>
+        <p class="policy-updated">Last updated: <time datetime="2026-12-21">December 21, 2026</time></p>
         <section aria-labelledby="extension-privacy">
           <h2 id="extension-privacy">Chrome extension</h2>
-          <p>When alerts are enabled, AutoClicker reads the iClicker Student page in your browser to detect open polls and quizzes. This information is used solely to switch to your iClicker tab and play a bundled notification sound.</p>
+          <p>When alerts are enabled, AutoClicker reads the iClicker Student page in your browser to detect open polls and quizzes, switch to your iClicker tab and play a bundled notification sound. Page contents are processed locally.</p>
           <p>The extension stores your alert preferences and a limited history of hashed activity identifiers in Chrome's local extension storage to prevent duplicate alerts.</p>
-          <p>All extension data is processed and stored locally on your device. AutoClicker does not transmit extension data to external servers, sell or share it with third parties, or use it for advertising or tracking.</p>
+          <p>AutoClicker does not sell user data or use it for advertising. Alert preferences and hashed activity identifiers remain on your device.</p>
           <p>You can stop question detection by disabling alerts and remove locally stored extension data by uninstalling AutoClicker.</p>
           <p>AutoClicker's handling of user data complies with the Chrome Web Store User Data Policy and its Limited Use requirements.</p>
+        </section>
+        <section aria-labelledby="analytics-privacy">
+          <h2 id="analytics-privacy">Usage analytics</h2>
+          <p>Usage analytics are enabled by default to measure adoption, engagement, retention and activity detection, and to improve AutoClicker. You can turn them off at any time in Settings &gt; Privacy.</p>
+          <p>AutoClicker sends PostHog (US Cloud) a randomly generated installation ID, event timestamps, installation registrations, popup openings, days spent monitoring iClicker with alerts enabled, and newly detected polls or quizzes. The ID is stored on your device and can be used to associate events from the same installation. We do not send names, email addresses, student or course identifiers, question content, answers, or page URLs.</p>
+          <p>Events are sent over HTTPS. PostHog may process and store standard connection information such as the IP address used to deliver requests. AutoClicker disables geolocation enrichment and person profile creation. See <a href="https://posthog.com/privacy">PostHog's privacy policy</a> for its data handling practices.</p>
+          <p>Turning analytics off stops future analytics transmission. Previously transmitted events are retained according to PostHog's project retention settings. Contact us for data access or deletion requests.</p>
         </section>
         <section aria-labelledby="website-privacy">
           <h2 id="website-privacy">Download website</h2>

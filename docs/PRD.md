@@ -52,9 +52,23 @@ Use only these four colours. Define them as reusable CSS variables rather than h
 
 ## Post-MVP
 
+- Add product analytics before publishing to the Chrome Web Store. See [Product analytics](#product-analytics) and the [roadmap](ROADMAP.md).
 - Add settings as controls are needed.
 - Pause YouTube playback in other Chrome tabs when a new question is detected.
 
+## Product analytics
+
+Measure adoption, engagement, retention and product impact.
+
+| Metric | Definition |
+| --- | --- |
+| Unique installations | Distinct installations registered for analytics. |
+| DAU and WAU | Distinct installations that opened the popup or monitored an iClicker session with alerts enabled during the day or week. Count each installation once in combined metrics. Track popup and monitoring activity separately as well. |
+| Weekly retention | Percentage of installations first active in a given week that are active again in each subsequent week. |
+| Activities detected | Total new poll questions and quiz visits detected after existing alert deduplication. |
+
+Analytics are enabled by default and can be turned off at any time in Settings > Privacy. Disclose the collection prominently on the download page, in the Chrome Web Store listing and in the privacy policy. Analytics operate independently of detection and alerts.
+
 ## Technical Stack
 
-Chrome 116 or later, Manifest V3, vanilla JavaScript, HTML and CSS. Everything runs locally.
+Chrome 116 or later, Manifest V3, vanilla JavaScript, HTML and CSS. Detection and alerting run locally. Product analytics use PostHog.

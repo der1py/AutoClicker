@@ -3,8 +3,22 @@
   let lastAlertKey;
   let currentPoll;
   let quizKey;
+  let monitoringReportedDay;
+  let monitoringTimer;
 
-  const observer = new MutationObserver(checkForActivity);
+  const observer = new MutationObserver(() => {
+    reportMonitoringActivity();
+    void checkForActivity();
+  });
+
+  function reportMonitoringActivity() {
+    const day = new Date().toDateString();
+    if (!monitoringToken || monitoringReportedDay === day || readClassJoined(document) !== true) {
+      return;
+    }
+    monitoringReportedDay = day;
+    chrome.runtime.sendMessage({ type: 'monitoring-active', token: monitoringToken }).catch(() => {});
+  }
 
   function readActivity() {
     const poll = readOpenPoll(document);
@@ -86,6 +100,7 @@
     monitoringToken = token;
     lastAlertKey = undefined;
     observer.disconnect();
+    clearInterval(monitoringTimer);
 
     if (monitoringToken) {
       observer.observe(document.body, {
@@ -98,6 +113,8 @@
           'class', 'id', 'readonly', 'role', 'tabindex'
         ]
       });
+      reportMonitoringActivity();
+      monitoringTimer = setInterval(reportMonitoringActivity, 60_000);
       void checkForActivity();
     }
   }
@@ -115,6 +132,10 @@
     if (area === 'local' && changes.monitoringToken) {
       settingRevision += 1;
       setMonitoring(changes.monitoringToken.newValue);
+    }
+    if (area === 'local' && changes.analyticsEnabled?.newValue === true) {
+      monitoringReportedDay = undefined;
+      reportMonitoringActivity();
     }
   });
 

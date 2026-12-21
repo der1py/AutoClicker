@@ -4,6 +4,8 @@ const errorMessage = document.querySelector('#error');
 const pollStatus = document.querySelector('#poll-status');
 let statusRevision = 0;
 
+chrome.runtime.sendMessage({ type: 'popup-opened' }).catch(() => {});
+
 document.querySelector('#open-settings').addEventListener('click', async () => {
   try {
     await chrome.runtime.openOptionsPage();
