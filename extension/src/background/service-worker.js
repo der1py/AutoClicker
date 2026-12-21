@@ -1,4 +1,5 @@
 importScripts('../diagnostics-config.js');
+importScripts('../alert-settings.js');
 
 const audioPath = 'src/offscreen/offscreen.html';
 const studentOrigin = 'https://student.iclicker.com';
@@ -34,12 +35,12 @@ async function isMonitoring(token) {
   return monitoringToken === token;
 }
 
-async function playAlarm(token) {
+async function playAlarm(token, volume) {
   await ensureAudioDocument();
   if (token && !await isMonitoring(token)) {
     return 'Cancelled because alerts were turned off.';
   }
-  const response = await chrome.runtime.sendMessage({ target: 'audio', type: 'play', token });
+  const response = await chrome.runtime.sendMessage({ target: 'audio', type: 'play', token, volume });
   if (!response?.ok) {
     throw new Error(response?.error ?? 'The audio document did not confirm playback.');
   }
@@ -136,9 +137,10 @@ async function alertForActivity(tabId, { questionId, questionNumber, kind, token
     return;
   }
 
+  const { playSound, switchToIclicker, alarmVolume } = await readAlertSettings();
   const [sound, tabSwitch] = await Promise.all([
-    describeAction(() => playAlarm(token)),
-    describeAction(() => focusStudentTab(tabId, token))
+    playSound ? describeAction(() => playAlarm(token, alarmVolume)) : 'Disabled in settings.',
+    switchToIclicker ? describeAction(() => focusStudentTab(tabId, token)) : 'Disabled in settings.'
   ]);
   await recordDiagnostic({ lastAlert: { time, kind, questionNumber, sound, tabSwitch } });
 }
@@ -190,7 +192,8 @@ async function connectionStatus() {
 
 async function diagnose(type) {
   if (type === 'test-sound') {
-    const outcome = await describeAction(() => playAlarm());
+    const { alarmVolume } = await readAlertSettings();
+    const outcome = await describeAction(() => playAlarm(undefined, alarmVolume));
     await recordDiagnostic({ lastSoundTest: { time: Date.now(), outcome } });
     return { outcome };
   }

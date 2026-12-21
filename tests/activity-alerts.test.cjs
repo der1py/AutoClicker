@@ -134,8 +134,8 @@ async function assertRequests(student, ...expected) {
   return requests;
 }
 
-function startWorker({ missingTab = false } = {}) {
-  const storage = { monitoringToken: token };
+function startWorker({ missingTab = false, settings = {} } = {}) {
+  const storage = { monitoringToken: token, ...settings };
   const activations = [];
   const windowUpdates = [];
   const audioDocuments = [];
@@ -151,14 +151,14 @@ function startWorker({ missingTab = false } = {}) {
         onMessage: { addListener: listener => { onMessage = listener; } },
         getURL: path => `chrome-extension://test/${path}`,
         getContexts: async () => audioDocuments,
-        sendMessage: async ({ target, type, token }) => {
-          audioMessages.push({ target, type, token });
+        sendMessage: async ({ target, type, token, volume }) => {
+          audioMessages.push({ target, type, token, volume });
           return { ok: true };
         }
       },
       storage: {
         local: {
-          get: async () => ({ ...storage }),
+          get: async keys => ({ ...(keys && !Array.isArray(keys) && typeof keys === 'object' ? keys : {}), ...storage }),
           set: async values => { Object.assign(storage, values); }
         },
         onChanged: { addListener() {} }
@@ -266,7 +266,7 @@ test('enabling alerts on an open poll alerts once across toggles', async t => {
   await student.setMonitoringToken(token);
   const [first] = await assertRequests(student, ['poll', '4']);
   assert.deepEqual(worker.activations, [{ id: tabId, active: true }]);
-  assert.deepEqual(worker.audioMessages, [{ target: 'audio', type: 'play', token }]);
+  assert.deepEqual(worker.audioMessages, [{ target: 'audio', type: 'play', token, volume: 100 }]);
 
   await student.setMonitoringToken(null);
   await assertRequests(student, ['poll', '4']);
@@ -297,7 +297,7 @@ test('a valid activity request activates the student tab and requests alarm play
   assert.deepEqual(worker.activations, [{ id: tabId, active: true }]);
   assert.deepEqual(worker.windowUpdates, [{ id: windowId, focused: true }]);
   assert.deepEqual(worker.audioDocuments, ['src/offscreen/offscreen.html']);
-  assert.deepEqual(worker.audioMessages, [{ target: 'audio', type: 'play', token }]);
+  assert.deepEqual(worker.audioMessages, [{ target: 'audio', type: 'play', token, volume: 100 }]);
   assert.deepEqual(worker.warnings, []);
 });
 
@@ -325,7 +325,7 @@ test('two tabs reporting the same poll concurrently trigger one alert', async t 
   const replies = await Promise.all([worker.receive(first, tabId), worker.receive(second, tabId + 1)]);
   assert.ok(replies.every(reply => reply.ok === true));
   assert.deepEqual(worker.activations, [{ id: tabId, active: true }]);
-  assert.deepEqual(worker.audioMessages, [{ target: 'audio', type: 'play', token }]);
+  assert.deepEqual(worker.audioMessages, [{ target: 'audio', type: 'play', token, volume: 100 }]);
 });
 
 test('a closed target tab is handled gracefully and playback is still requested', async t => {
@@ -335,6 +335,90 @@ test('a closed target tab is handled gracefully and playback is still requested'
   await assertRequests(student, ['poll', '4']);
   assert.deepEqual(worker.activations, [{ id: tabId, active: true }]);
   assert.deepEqual(worker.windowUpdates, []);
-  assert.deepEqual(worker.audioMessages, [{ target: 'audio', type: 'play', token }]);
+  assert.deepEqual(worker.audioMessages, [{ target: 'audio', type: 'play', token, volume: 100 }]);
   assert.deepEqual(worker.warnings, [['AutoClicker alert action failed.', `No tab with id: ${tabId}.`]]);
+});
+
+for (const [settings, expectSwitch, expectSound] of [
+  [{ switchToIclicker: false, alarmVolume: 50 }, false, true],
+  [{ playSound: false }, true, false],
+  [{ switchToIclicker: false, playSound: false }, false, false]
+]) {
+  test(`alert respects settings ${JSON.stringify(settings)}`, async t => {
+    const worker = startWorker({ settings });
+    const student = await loadStudentPage(t, 'poll-mc-question-4-open', { worker });
+    await assertRequests(student, ['poll', '4']);
+    assert.equal(worker.activations.length, Number(expectSwitch));
+    assert.equal(worker.audioDocuments.length, Number(expectSound));
+    assert.deepEqual(worker.audioMessages, expectSound
+      ? [{ target: 'audio', type: 'play', token, volume: settings.alarmVolume ?? 100 }]
+      : []);
+    assert.deepEqual(worker.warnings, []);
+  });
+}
+
+test('general settings open in a tab, persist and preserve the default midpoint volume', async t => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  const origin = 'https://extension.test';
+  await page.context().route(`${origin}/**`, route => {
+    const path = new URL(route.request().url()).pathname.slice(1);
+    return route.fulfill({ path: resolve(extension, path) });
+  });
+  await page.context().addInitScript(optionsPath => {
+    const readSaved = () => JSON.parse(localStorage.getItem('settings') ?? '{}');
+    window.chrome.storage = {
+      local: {
+        get: async defaults => typeof defaults === 'string'
+          ? readSaved() : { ...defaults, ...readSaved() },
+        set: async values => localStorage.setItem('settings', JSON.stringify({ ...readSaved(), ...values }))
+      },
+      onChanged: { addListener() {} }
+    };
+    window.chrome.runtime = {
+      openOptionsPage: async () => window.open(`/${optionsPath}`, '_blank')
+    };
+  }, manifest.options_ui.page);
+  assert.equal(manifest.options_ui.open_in_tab, true);
+  await page.goto(`${origin}/${manifest.action.default_popup}`);
+  const settingsOpened = page.waitForEvent('popup');
+  await page.locator('#open-settings').click();
+  const settings = await settingsOpened;
+  t.after(() => settings.close());
+  await settings.locator('#play-sound:enabled').waitFor();
+  assert.equal(await settings.locator('#switch-to-iclicker').isChecked(), true);
+  assert.equal(await settings.locator('#play-sound').isChecked(), true);
+  assert.equal(await settings.locator('#alarm-volume').inputValue(), '100');
+  await settings.locator('#switch-to-iclicker').uncheck();
+  await settings.locator('#alarm-volume').fill('150');
+  await settings.locator('#play-sound').uncheck();
+  assert.equal(await settings.locator('#alarm-volume').isDisabled(), true);
+  await settings.reload();
+  await settings.locator('#play-sound:enabled').waitFor();
+  assert.equal(await settings.locator('#switch-to-iclicker').isChecked(), false);
+  assert.equal(await settings.locator('#play-sound').isChecked(), false);
+  assert.equal(await settings.locator('#alarm-volume').inputValue(), '150');
+  assert.deepEqual(await settings.evaluate(() => JSON.parse(localStorage.getItem('settings'))), {
+    switchToIclicker: false, alarmVolume: 150, playSound: false
+  });
+});
+
+test('offscreen playback applies the original, lower and amplified alarm gains', async () => {
+  const gain = { gain: { value: 1 }, connect() {} };
+  let listener;
+  const context = createContext({
+    document: { querySelector: () => ({ play: async () => {}, pause() {} }) },
+    AudioContext: class {
+      createGain() { return gain; }
+      createMediaElementSource() { return { connect: () => gain }; }
+      async resume() {}
+    },
+    chrome: { runtime: { onMessage: { addListener: callback => { listener = callback; } } } }
+  });
+  runInContext(readFileSync(resolve(extension, 'src/offscreen/offscreen.js'), 'utf8'), context);
+  for (const volume of [100, 30, 200, 0]) {
+    const response = await new Promise(resolve => listener({ target: 'audio', type: 'play', volume }, {}, resolve));
+    assert.equal(response.ok, true);
+    assert.equal(gain.gain.value, volume / 100);
+  }
 });

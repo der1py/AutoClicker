@@ -24,6 +24,12 @@ The worker starts the bundled audio in an offscreen document and requests tab an
 
 [Alert actions](../extension/src/background/service-worker.js) · [Audio document](../extension/src/offscreen/offscreen.html)
 
+## Keep alert preferences independent of monitoring
+
+The master toggle controls monitoring. The worker reads the locally stored tab-switch and sound preferences for each newly claimed activity, so either action can run independently. Existing installations use both actions when no preferences have been saved. The offscreen audio document uses a gain node to make the original alarm level the midpoint of the volume slider, with attenuation and amplification on either side. Preference changes apply to subsequent alerts, and the diagnostic tests remain available independently of the automatic action switches.
+
+[Alert settings](../extension/src/alert-settings.js) · [Audio playback](../extension/src/offscreen/offscreen.js)
+
 ## Build the beta download from the extension source
 
 The website build packages the loadable `extension/` directory and reads the displayed version from the same manifest it ships. This keeps the source tree, ZIP layout, and displayed version aligned without a separately maintained download artifact. The static website build therefore needs access to the sibling `extension/` directory during deployment.

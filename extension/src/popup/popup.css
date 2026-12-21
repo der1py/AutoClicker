@@ -37,67 +37,34 @@ body {
   flex: none;
 }
 
+.settings-button {
+  display: grid;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+}
+
+.settings-button:hover:enabled,
+.settings-button:active:enabled {
+  background: transparent;
+  color: var(--color-primary-dark);
+}
+
+#open-settings {
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-end: var(--space-6);
+}
+
 .alert-control {
   display: grid;
   align-content: center;
   justify-items: center;
   gap: var(--space-2);
-}
-
-.alert-switch {
-  --switch-height: var(--space-12);
-  --thumb-size: var(--space-8);
-  --thumb-inset: var(--space-2);
-  --track-edge: color-mix(in srgb, var(--color-text) 18%, var(--color-neutral));
-  appearance: none;
-  position: relative;
-  box-sizing: border-box;
-  width: calc(2 * var(--switch-height));
-  height: var(--switch-height);
-  margin: 0;
-  border: 1px solid var(--track-edge);
-  border-radius: var(--switch-height);
-  background: var(--color-neutral);
-  cursor: pointer;
-  transition: background-color var(--transition-fast), border-color var(--transition-fast);
-}
-
-.alert-switch::before {
-  position: absolute;
-  inset-block-start: calc(var(--thumb-inset) - 1px);
-  inset-inline-start: calc(var(--thumb-inset) - 1px);
-  width: var(--thumb-size);
-  height: var(--thumb-size);
-  border-radius: 50%;
-  background: var(--color-surface);
-  content: "";
-  transition: transform var(--transition-fast), scale var(--transition-fast);
-}
-
-.alert-switch:checked {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-}
-
-.alert-switch:checked::before {
-  transform: translateX(var(--switch-height));
-}
-
-.alert-switch:hover:enabled {
-  border-color: var(--color-primary-dark);
-}
-
-.alert-switch:checked:hover:enabled {
-  background: var(--color-primary-dark);
-}
-
-.alert-switch:active:enabled::before {
-  scale: .94;
-}
-
-.alert-switch:disabled {
-  opacity: .65;
-  cursor: not-allowed;
 }
 
 .alert-status {
@@ -138,7 +105,7 @@ body {
 summary {
   position: absolute;
   inset-block-start: calc(var(--space-4) + var(--space-1));
-  inset-inline-end: var(--space-6);
+  inset-inline-end: calc(var(--space-6) + var(--space-8) + var(--space-2));
   width: fit-content;
   padding-block: var(--space-1);
   color: var(--color-muted);
@@ -233,18 +200,4 @@ button:disabled {
   color: var(--color-muted);
   white-space: pre-line;
   overflow-wrap: anywhere;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .alert-switch,
-  .alert-switch::before {
-    transition: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .alert-switch::before {
-    border: 1px solid ButtonText;
-    box-sizing: border-box;
-  }
 }
