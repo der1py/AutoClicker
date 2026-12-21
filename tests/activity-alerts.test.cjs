@@ -68,6 +68,7 @@ async function loadStudentPage(t, name, { enabled = true, worker } = {}) {
       pending.push(result);
       return result;
     };
+    window.chrome ??= {};
     window.chrome.storage = {
       local: { get: async () => ({ monitoringToken }) },
       onChanged: { addListener: listener => { onStorageChanged = listener; } }
