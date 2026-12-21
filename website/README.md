@@ -10,4 +10,6 @@ Import the Git repository, set **Root Directory** to `website`, and keep **Inclu
 
 ## Switch to the Chrome Web Store
 
+Prominently disclose product analytics in the store listing before installation, link the deployed privacy policy, and declare user data practices accurately. Suggested disclosure: AutoClicker shares basic usage and activity counts with PostHog using a random installation ID. Analytics are enabled by default and can be turned off in Settings > Privacy.
+
 In `public/index.html`, change the download link’s `href` to the approved Chrome Web Store URL, remove its `download` attribute, and relabel it. Update the installation instructions when that listing is live.

@@ -3,7 +3,24 @@
   const playSound = document.querySelector('#play-sound');
   const volume = document.querySelector('#alarm-volume');
   const volumeValue = document.querySelector('#volume-value');
+  const analyticsEnabled = document.querySelector('#analytics-enabled');
   const error = document.querySelector('#settings-error');
+
+  function showPage() {
+    const privacy = location.hash === '#privacy';
+    document.querySelector('#general').hidden = privacy;
+    document.querySelector('#privacy').hidden = !privacy;
+    for (const link of document.querySelectorAll('.sidebar nav a')) {
+      if (link.hash === (privacy ? '#privacy' : '#general')) {
+        link.setAttribute('aria-current', 'page');
+      } else {
+        link.removeAttribute('aria-current');
+      }
+    }
+  }
+
+  window.addEventListener('hashchange', showPage);
+  showPage();
 
   function displayVolume() {
     volumeValue.value = `${volume.value}%`;
@@ -18,8 +35,11 @@
     switchToIclicker.disabled = true;
     playSound.disabled = true;
     volume.disabled = true;
+    analyticsEnabled.disabled = true;
     try {
-      const settings = await readAlertSettings();
+      const [settings, privacy] = await Promise.all([
+        readAlertSettings(), chrome.storage.local.get({ analyticsEnabled: true })
+      ]);
       switchToIclicker.checked = settings.switchToIclicker;
       playSound.checked = settings.playSound;
       volume.value = settings.alarmVolume;
@@ -27,6 +47,8 @@
       switchToIclicker.disabled = false;
       playSound.disabled = false;
       volume.disabled = !playSound.checked;
+      analyticsEnabled.checked = privacy.analyticsEnabled;
+      analyticsEnabled.disabled = false;
     } catch {
       showError('Could not load settings. Reload this page to try again.');
     }
@@ -35,7 +57,8 @@
   for (const [control, key] of [
     [switchToIclicker, 'switchToIclicker'],
     [playSound, 'playSound'],
-    [volume, 'alarmVolume']
+    [volume, 'alarmVolume'],
+    [analyticsEnabled, 'analyticsEnabled']
   ]) {
     control.addEventListener('change', async () => {
       const value = control === volume ? Number(volume.value) : control.checked;
@@ -68,6 +91,9 @@
     if (changes.alarmVolume) {
       volume.value = changes.alarmVolume.newValue ?? defaultAlertSettings.alarmVolume;
       displayVolume();
+    }
+    if (changes.analyticsEnabled) {
+      analyticsEnabled.checked = changes.analyticsEnabled.newValue ?? true;
     }
   });
   void loadSettings();

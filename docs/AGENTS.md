@@ -9,6 +9,7 @@ Consult relevant documentation before making changes:
 - `docs/DESIGN.md` — visual design guidelines.
 - `docs/DECISIONS.md` — engineering decisions and rationale.
 - `docs/DETECTION.md` — detection specification, supported scenarios and expected behaviour.
+- `docs/ROADMAP.md` — product direction and release priorities.
 
 ## Development principles
 

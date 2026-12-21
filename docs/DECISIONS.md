@@ -35,3 +35,22 @@ The master toggle controls monitoring. The worker reads the locally stored tab-s
 The website build packages the loadable `extension/` directory and reads the displayed version from the same manifest it ships. This keeps the source tree, ZIP layout, and displayed version aligned without a separately maintained download artifact. The static website build therefore needs access to the sibling `extension/` directory during deployment.
 
 [Website build](../website/build.mjs) · [Deployment setup](../website/README.md)
+
+## Use PostHog for product analytics
+
+Send explicit events from the extension service worker to PostHog Cloud via its HTTP Capture API. PostHog handles ingestion, storage and reporting, eliminating the need for a custom backend or global counters. Generate a random UUID per installation, persist it in Chrome local storage, and send it as `distinct_id`. Reinstallations can receive a new UUID.
+
+| Event | Trigger |
+| --- | --- |
+| `installation_registered` | First analytics registration, including an existing installation that updates. |
+| `popup_opened` | Each popup opening. |
+| `monitoring_active` | Monitoring an iClicker session with alerts enabled, at most once per day per installation. |
+| `activity_detected` | Each new poll question or quiz visit after alert deduplication. Include the activity type. |
+
+Send the installation UUID, event name and timestamp with each event. Disable automatic capture, person profiles and geolocation enrichment. Store the analytics preference locally and exclude question content, answers, URLs and student or course identifiers from telemetry. Send events immediately on a best-effort basis without a persistent queue or retries. Delivery must never prevent alert actions.
+
+Analytics default to on, with an opt-out in Settings > Privacy and prominent pre-install disclosure. Chrome Web Store guidance is inconsistent about whether listing disclosure satisfies affirmative consent requirements, so approval of this approach remains uncertain.
+
+The public PostHog project token may be embedded in the extension. Keep personal API keys private. Direct ingestion accepts the possibility of fabricated events from someone with the project token.
+
+[Capture API](https://posthog.com/docs/api/capture) · [Product analytics requirements](PRD.md#product-analytics)

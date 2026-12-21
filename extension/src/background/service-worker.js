@@ -1,5 +1,7 @@
 importScripts('../diagnostics-config.js');
 importScripts('../alert-settings.js');
+importScripts('../analytics-config.js');
+importScripts('analytics.js');
 
 const audioPath = 'src/offscreen/offscreen.html';
 const studentOrigin = 'https://student.iclicker.com';
@@ -137,12 +139,14 @@ async function alertForActivity(tabId, { questionId, questionNumber, kind, token
     return;
   }
 
+  const analytics = recordAnalytics('activity_detected', kind);
   const { playSound, switchToIclicker, alarmVolume } = await readAlertSettings();
   const [sound, tabSwitch] = await Promise.all([
     playSound ? describeAction(() => playAlarm(token, alarmVolume)) : 'Disabled in settings.',
     switchToIclicker ? describeAction(() => focusStudentTab(tabId, token)) : 'Disabled in settings.'
   ]);
   await recordDiagnostic({ lastAlert: { time, kind, questionNumber, sound, tabSwitch } });
+  await analytics;
 }
 
 async function findStudentTab(includeScreen = false) {
@@ -211,13 +215,18 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   let task;
   const fromPopup = sender.id === chrome.runtime.id &&
     (!sender.tab || sender.url === chrome.runtime.getURL('src/popup/popup.html'));
-  if (fromPopup && message?.type === 'connection-status') {
+  const fromStudent = sender.frameId === 0 && sender.origin === studentOrigin &&
+    Number.isInteger(sender.tab?.id) && typeof message?.token === 'string';
+  if (fromPopup && message?.type === 'popup-opened' && sender.url === chrome.runtime.getURL('src/popup/popup.html')) {
+    task = recordAnalytics('popup_opened');
+  } else if (fromStudent && message?.type === 'monitoring-active') {
+    task = isMonitoring(message.token).then(active => active ? recordAnalytics('monitoring_active') : undefined);
+  } else if (fromPopup && message?.type === 'connection-status') {
     task = connectionStatus();
   } else if (DIAGNOSTICS_ENABLED && fromPopup &&
       ['diagnostics-status', 'test-sound', 'test-switch'].includes(message?.type)) {
     task = diagnose(message.type);
-  } else if (message?.type === 'activity-opened' && sender.frameId === 0 && sender.origin === studentOrigin &&
-      Number.isInteger(sender.tab?.id) && typeof message.token === 'string' &&
+  } else if (fromStudent && message?.type === 'activity-opened' &&
       (message.kind === 'poll' || message.kind === 'quiz') &&
       typeof message.questionId === 'string' && /^[a-f0-9]{64}$/.test(message.questionId) &&
       (message.questionNumber == null ||
@@ -234,7 +243,12 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   return true;
 });
 
+chrome.runtime.onInstalled.addListener(() => recordAnalytics('installation_registered'));
+
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.analyticsEnabled?.newValue === true) {
+    void recordAnalytics('installation_registered');
+  }
   const oldToken = changes.monitoringToken?.oldValue;
   if (area !== 'local' || !oldToken || changes.monitoringToken.newValue === oldToken) {
     return;

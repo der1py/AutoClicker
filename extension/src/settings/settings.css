@@ -43,6 +43,16 @@ body {
   background: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface));
 }
 
+.sidebar a + a {
+  margin-top: var(--space-1);
+}
+
+.settings-row a {
+  color: var(--color-primary);
+  text-underline-offset: 0.2em;
+  font-weight: 500;
+}
+
 .settings-content {
   width: 100%;
   max-width: 816px;
