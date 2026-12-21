@@ -359,15 +359,17 @@ for (const [settings, expectSwitch, expectSound] of [
 }
 
 test('general settings open in a tab, persist and preserve the default midpoint volume', async t => {
-  const page = await browser.newPage();
-  t.after(() => page.close());
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  const page = await context.newPage();
   const origin = 'https://extension.test';
-  await page.context().route(`${origin}/**`, route => {
+  await context.route(`${origin}/**`, route => {
     const path = new URL(route.request().url()).pathname.slice(1);
     return route.fulfill({ path: resolve(extension, path) });
   });
-  await page.context().addInitScript(optionsPath => {
+  await context.addInitScript(() => {
     const readSaved = () => JSON.parse(localStorage.getItem('settings') ?? '{}');
+    window.chrome ??= {};
     window.chrome.storage = {
       local: {
         get: async defaults => typeof defaults === 'string'
@@ -376,16 +378,17 @@ test('general settings open in a tab, persist and preserve the default midpoint 
       },
       onChanged: { addListener() {} }
     };
+    window.optionsPageRequests = 0;
     window.chrome.runtime = {
-      openOptionsPage: async () => window.open(`/${optionsPath}`, '_blank')
+      openOptionsPage: async () => { window.optionsPageRequests += 1; }
     };
-  }, manifest.options_ui.page);
+  });
   assert.equal(manifest.options_ui.open_in_tab, true);
   await page.goto(`${origin}/${manifest.action.default_popup}`);
-  const settingsOpened = page.waitForEvent('popup');
   await page.locator('#open-settings').click();
-  const settings = await settingsOpened;
-  t.after(() => settings.close());
+  assert.equal(await page.evaluate(() => window.optionsPageRequests), 1);
+  const settings = await context.newPage();
+  await settings.goto(`${origin}/${manifest.options_ui.page}`);
   await settings.locator('#play-sound:enabled').waitFor();
   assert.equal(await settings.locator('#switch-to-iclicker').isChecked(), true);
   assert.equal(await settings.locator('#play-sound').isChecked(), true);
