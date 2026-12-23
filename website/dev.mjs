@@ -6,8 +6,7 @@ const routes = new Map([
   ['/privacy.html', ['privacy.html', 'text/html; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   ['/assets/design-tokens.css', ['assets/design-tokens.css', 'text/css; charset=utf-8']],
-  ['/assets/autoclicker.svg', ['assets/autoclicker.svg', 'image/svg+xml']],
-  ['/autoclicker-beta.zip', ['autoclicker-beta.zip', 'application/zip']]
+  ['/assets/autoclicker.svg', ['assets/autoclicker.svg', 'image/svg+xml']]
 ]);
 
 const output = new URL('./dist/', import.meta.url);
